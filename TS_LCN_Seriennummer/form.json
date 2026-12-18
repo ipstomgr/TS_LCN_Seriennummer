@@ -1,0 +1,71 @@
+{
+	"elements":
+	[
+		{ "type": "NumberSpinner", "name": "Segment", "caption": "LCN-Segment", "minimum": 0, "maximum": 254 },
+		{ "type": "ValidationTextBox", "name": "Exclude", "caption": "Module vom Reset ausschliessen (Nummern, durch Komma getrennt)" },
+		{ "type": "NumberSpinner", "name": "QueryPauseMs", "caption": "Pause zwischen SN-Abfragen (ms)", "minimum": 50, "maximum": 5000 },
+		{ "type": "NumberSpinner", "name": "ResetPauseSec", "caption": "Pause zwischen Resets (s)", "minimum": 1, "maximum": 30 },
+		{ "type": "NumberSpinner", "name": "MaxAgeMin", "caption": "SN darf hoechstens so alt sein (Minuten)", "minimum": 1, "maximum": 1440 }
+	],
+	"actions":
+	[
+		{ "type": "Label", "caption": "Alle Module des Segments" },
+		{
+			"type": "Button",
+			"caption": "SN aller Module abfragen",
+			"onClick": "echo 'SN-Abfrage an ' . TSSN_QuerySN($id) . ' Module gesendet. Antworten kommen gleich.';"
+		},
+		{
+			"type": "Button",
+			"caption": "Reset-Vorschau (es wird nichts gesendet)",
+			"onClick": "echo TSSN_ResetAll($id, false);"
+		},
+		{
+			"type": "PopupButton",
+			"caption": "Reset ALLER Module ausfuehren ...",
+			"popup":
+			{
+				"caption": "Wirklich alle Module zuruecksetzen?",
+				"items":
+				[
+					{ "type": "Label", "caption": "Vorher die Vorschau pruefen und LCN-PRO-Projekt sichern. Der Reset laeuft im Hintergrund, das Ergebnis steht in der Variable 'Letzter Reset-Bericht'." },
+					{
+						"type": "Button",
+						"caption": "Ja, Reset jetzt senden",
+						"onClick": "IPS_RunScriptText('TSSN_ResetAll(' . $id . ', true);'); echo 'Reset gestartet.';"
+					}
+				]
+			}
+		},
+		{ "type": "Label", "caption": "Einzelnes Modul" },
+		{ "type": "NumberSpinner", "name": "SingleModule", "caption": "Modulnummer (5 - 254)", "minimum": 5, "maximum": 254, "value": 5 },
+		{
+			"type": "Button",
+			"caption": "SN dieses Moduls abfragen",
+			"onClick": "echo TSSN_QueryModule($id, $SingleModule) ? 'SN-Abfrage gesendet.' : 'Modul nicht gefunden.';"
+		},
+		{
+			"type": "Button",
+			"caption": "Reset-Vorschau dieses Moduls",
+			"onClick": "echo TSSN_ResetModule($id, $SingleModule, false);"
+		},
+		{
+			"type": "PopupButton",
+			"caption": "Reset dieses Moduls ausfuehren ...",
+			"popup":
+			{
+				"caption": "Modul wirklich zuruecksetzen?",
+				"items":
+				[
+					{ "type": "Label", "caption": "Vorher die Vorschau pruefen." },
+					{
+						"type": "Button",
+						"caption": "Ja, Reset jetzt senden",
+						"onClick": "echo TSSN_ResetModule($id, $SingleModule, true);"
+					}
+				]
+			}
+		}
+	],
+	"status": []
+}

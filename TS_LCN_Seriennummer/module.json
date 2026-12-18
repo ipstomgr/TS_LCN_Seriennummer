@@ -1,0 +1,14 @@
+{
+	"id": "{B2E94D17-6C3A-4A85-8F0E-1D7C5A92E643}",
+	"name": "TS_LCN_Seriennummer",
+	"type": 3,
+	"vendor": "",
+	"aliases":
+	[
+		"TS_LCN_Seriennummer"
+	],
+	"parentRequirements": ["{79827379-F36E-4ADA-8A95-5F8D1DC92FA9}"],
+	"childRequirements": [],
+	"implemented": ["{018EF6B5-AB94-40C6-AA53-46943E824ACF}"],
+	"prefix": "TSSN"
+}
