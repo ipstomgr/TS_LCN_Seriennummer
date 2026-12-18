@@ -5,7 +5,8 @@
 		{ "type": "ValidationTextBox", "name": "Exclude", "caption": "Module vom Reset ausschliessen (Nummern, durch Komma getrennt)" },
 		{ "type": "NumberSpinner", "name": "QueryPauseMs", "caption": "Pause zwischen SN-Abfragen (ms)", "minimum": 50, "maximum": 5000 },
 		{ "type": "NumberSpinner", "name": "ResetPauseSec", "caption": "Pause zwischen Resets (s)", "minimum": 1, "maximum": 30 },
-		{ "type": "NumberSpinner", "name": "MaxAgeMin", "caption": "SN darf hoechstens so alt sein (Minuten)", "minimum": 1, "maximum": 1440 }
+		{ "type": "NumberSpinner", "name": "MaxAgeMin", "caption": "SN darf hoechstens so alt sein (Minuten)", "minimum": 1, "maximum": 1440 },
+		{ "type": "CheckBox", "name": "VisuReset", "caption": "Reset in WebFront und Kachel-Visu erlauben" }
 	],
 	"actions":
 	[
@@ -13,8 +14,9 @@
 		{
 			"type": "Button",
 			"caption": "SN aller Module abfragen",
-			"onClick": "echo 'SN-Abfrage an ' . TSSN_QuerySN($id) . ' Module gesendet. Antworten kommen gleich.';"
+			"onClick": "IPS_RequestAction($id, 'QuerySN', true);"
 		},
+		{ "type": "Label", "name": "QueryStatus", "caption": "Die Abfrage dauert etwa 10 Sekunden." },
 		{
 			"type": "Button",
 			"caption": "Reset-Vorschau (es wird nichts gesendet)",

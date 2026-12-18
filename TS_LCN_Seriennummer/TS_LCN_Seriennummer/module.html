@@ -1,0 +1,137 @@
+<style>
+  html, body { margin: 0; height: 100%; font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px; }
+  #w { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: 34px 6px 6px 6px; gap: 6px; }
+  .bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #st { font-size: 12px; opacity: .8; min-height: 1.2em; line-height: 1.2; }
+  button, select { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(128,128,128,.6); background: rgba(128,128,128,.15); color: inherit; }
+  select { max-width: 100%; }
+  button:active { opacity: .6; }
+  button.danger { border-color: #e0584a; color: #e0584a; }
+  button.yes { background: #c0392b; color: #fff; border-color: #c0392b; }
+  .tw { flex: 1; overflow: auto; min-height: 60px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: 3px 6px; border-bottom: 1px solid rgba(128,128,128,.35); text-align: left; vertical-align: top; }
+  th { position: sticky; top: 0; background: rgba(90,90,90,.95); color: #fff; }
+  td.r, th.r { text-align: right; }
+  td.sn { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  td.ag { white-space: nowrap; }
+  #rs { display: none; border-top: 1px solid rgba(128,128,128,.35); padding-top: 6px; }
+  #cf { margin-top: 6px; padding: 6px; border: 1px solid #c0392b; border-radius: 6px; display: none; }
+  #cf .b { margin-top: 6px; display: flex; gap: 6px; }
+  @media (max-width: 520px) { .nm { display: none; } }
+</style>
+
+<div id="w">
+  <div class="bar">
+    <button id="bq">SN abfragen</button>
+    <button id="rt" class="danger" style="display:none">Reset …</button>
+  </div>
+  <div id="st"></div>
+
+  <div class="tw">
+    <table>
+      <thead><tr><th class="r">Modul</th><th class="nm">Name</th><th>Seriennummer</th><th>Stand</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+
+  <div id="rs">
+    <div class="bar">
+      <select id="sel"></select>
+    </div>
+    <div class="bar" style="margin-top:6px">
+      <button id="br" class="danger">Modul zurücksetzen …</button>
+      <button id="ba" class="danger">Alle zurücksetzen …</button>
+    </div>
+    <div id="cf">
+      <div id="cft"></div>
+      <div class="b">
+        <button id="yes" class="yes">Ja, Reset senden</button>
+        <button id="no">Abbrechen</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var pending = null;
+  var count = 0;
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function act(ident, value) {
+    if (typeof requestAction === 'function') { requestAction(ident, value); }
+  }
+  function hideConfirm() {
+    el('cf').style.display = 'none';
+    pending = null;
+  }
+
+  function handleMessage(data) {
+    var d = JSON.parse(data);
+    count = d.rows.length;
+
+    var html = '';
+    var opts = '';
+    for (var i = 0; i < d.rows.length; i++) {
+      var r = d.rows[i];
+      html += '<tr><td class="r">' + r.m + '</td><td class="nm">' + esc(r.name) + '</td><td class="sn">' +
+              (r.sn ? esc(r.sn) : '—') + '</td><td class="ag">' + esc(r.age) + '</td></tr>';
+      opts += '<option value="' + r.m + '">' + r.m + '  ' + esc(r.name) + '</option>';
+    }
+    el('tb').innerHTML = html;
+
+    var sel = el('sel');
+    if (document.activeElement !== sel) {
+      sel.innerHTML = opts;
+      sel.value = String(d.selected);
+    }
+
+    el('st').textContent = d.info || '';
+
+    el('rt').style.display = d.resetAllowed ? '' : 'none';
+    if (!d.resetAllowed) { el('rs').style.display = 'none'; }
+    if (!d.armed) { hideConfirm(); }
+  }
+
+  el('bq').onclick = function () { act('ActionQuery', 1); };
+
+  // Reset-Bereich ein-/ausklappen
+  el('rt').onclick = function () {
+    var rs = el('rs');
+    var open = rs.style.display === 'block';
+    rs.style.display = open ? 'none' : 'block';
+    if (open) { act('ResetEnabled', false); hideConfirm(); }
+  };
+
+  el('br').onclick = function () {
+    var m = el('sel').value;
+    pending = 'm';
+    act('SelectedModule', parseInt(m, 10));
+    act('ResetEnabled', true);
+    el('cft').textContent = 'Modul ' + m + ' wirklich zurücksetzen?';
+    el('cf').style.display = 'block';
+  };
+
+  el('ba').onclick = function () {
+    pending = 'a';
+    act('ResetEnabled', true);
+    el('cft').textContent = 'ALLE ' + count + ' Module wirklich zurücksetzen? (ausgeschlossene Module ausgenommen)';
+    el('cf').style.display = 'block';
+  };
+
+  el('yes').onclick = function () {
+    if (pending === 'm') { act('ActionResetSelected', 1); }
+    if (pending === 'a') { act('ActionResetAll', 1); }
+    hideConfirm();
+  };
+
+  el('no').onclick = function () {
+    act('ResetEnabled', false);
+    hideConfirm();
+  };
+</script>
