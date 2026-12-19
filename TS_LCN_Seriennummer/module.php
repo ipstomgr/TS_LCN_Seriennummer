@@ -70,6 +70,7 @@ class TS_LCN_Seriennummer extends IPSModule
             $this->SetValue('SelectedModule', $mods[0]);
         }
 
+        $this->migrateSerials();
         $this->refreshViews();
     }
 
@@ -85,7 +86,7 @@ class TS_LCN_Seriennummer extends IPSModule
         if (preg_match_all(self::TELEGRAM, $buf, $all, PREG_SET_ORDER)) {
             foreach ($all as $m) {
                 $ident = sprintf('M%s%sSN', $m[1], $m[2]);
-                $sn    = $this->hexToDec($m[3]);
+                $sn    = $m[3]; // als HEX speichern, umgerechnet wird erst beim Reset
 
                 $this->RegisterVariableString($ident, $ident, '', 10);
                 $this->SetValue($ident, $sn);
@@ -186,12 +187,19 @@ class TS_LCN_Seriennummer extends IPSModule
         return LCN_SendCommand($inst[$Module], 'SN', '');
     }
 
-    // Zuletzt empfangene SN (18 Stellen dezimal) oder '' wenn unbekannt
+    // Zuletzt empfangene SN als HEX (12 Zeichen, z. B. 0D0816772301) oder '' wenn unbekannt
     public function GetSerial(int $Module): string
     {
         $ident = sprintf('M%03d%03dSN', $this->ReadPropertyInteger('Segment'), $Module);
         $vid   = @$this->GetIDForIdent($ident);
         return $vid ? (string)$this->GetValue($ident) : '';
+    }
+
+    // Dieselbe SN als 18 Stellen dezimal (so wird sie fuer X3 gesendet) oder ''
+    public function GetSerialDecimal(int $Module): string
+    {
+        $hex = $this->GetSerial($Module);
+        return preg_match('/^[0-9A-F]{12}$/', $hex) ? $this->hexToDec($hex) : '';
     }
 
     // Reset aller Module des Segments. $Execute = false: nur Vorschau.
@@ -258,6 +266,22 @@ class TS_LCN_Seriennummer extends IPSModule
             $m = $this->GetValue('SelectedModule');
             $this->setInfo("Reset von Modul $m gestartet ...");
             IPS_RunScriptText('TSSN_ResetModule(' . $this->InstanceID . ', ' . $m . ', true);');
+        }
+    }
+
+    // Aeltere Fassungen speicherten die SN als 18 Stellen dezimal. Diese Werte werden geleert
+    // (Umrechnen wuerde den Zeitstempel erneuern und alte Werte als frisch erscheinen lassen).
+    private function migrateSerials(): void
+    {
+        $segment = $this->ReadPropertyInteger('Segment');
+        foreach ($this->moduleInstances() as $modul => $instanceID) {
+            $ident = sprintf('M%03d%03dSN', $segment, $modul);
+            if (!@$this->GetIDForIdent($ident)) {
+                continue;
+            }
+            if (preg_match('/^\d{18}$/', (string)$this->GetValue($ident))) {
+                $this->SetValue($ident, '');
+            }
         }
     }
 
@@ -330,7 +354,7 @@ class TS_LCN_Seriennummer extends IPSModule
             }
             $sn  = (string)$this->GetValue($ident);
             $age = time() - IPS_GetVariable($vid)['VariableUpdated'];
-            if (!preg_match('/^\d{18}$/', $sn)) {
+            if (!preg_match('/^[0-9A-F]{12}$/', $sn)) {
                 $problems[] = "Modul $modul: SN ungueltig ('$sn')";
                 continue;
             }
@@ -338,7 +362,8 @@ class TS_LCN_Seriennummer extends IPSModule
                 $problems[] = "Modul $modul: SN zu alt (" . round($age / 60) . ' min), SN neu abfragen';
                 continue;
             }
-            $targets[$modul] = ['id' => $instanceID, 'sn' => $sn];
+            // 'sn' = HEX (Anzeige), 'dec' = 18 Stellen dezimal (wird gesendet)
+            $targets[$modul] = ['id' => $instanceID, 'sn' => $sn, 'dec' => $this->hexToDec($sn)];
         }
         return $targets;
     }
@@ -351,7 +376,7 @@ class TS_LCN_Seriennummer extends IPSModule
 
         $out = count($targets) . " Modul(e) bereit fuer Reset (Segment $segment):\n";
         foreach ($targets as $modul => $t) {
-            $out .= sprintf("  Modul %3d | Instanz %5d | SN %s\n", $modul, $t['id'], $t['sn']);
+            $out .= sprintf("  Modul %3d | Instanz %5d | SN %s (gesendet als %s)\n", $modul, $t['id'], $t['sn'], $t['dec']);
         }
         if ($problems) {
             $out .= "\nUebersprungen:\n  " . implode("\n  ", $problems) . "\n";
@@ -378,9 +403,9 @@ class TS_LCN_Seriennummer extends IPSModule
             foreach ($targets as $modul => $t) {
                 $this->setInfo("Reset läuft: Modul $modul ...");
 
-                // X3: Modul per SN (6 Bytes dezimal) in den Programmiermodus versetzen.
+                // X3: Modul per SN (6 Bytes, DEZIMAL 18 Stellen) in den Programmiermodus versetzen.
                 // Schlaegt das fehl, wird kein Reset gesendet.
-                if (!LCN_SendCommand($t['id'], 'X3', '120' . $t['sn'])) {
+                if (!LCN_SendCommand($t['id'], 'X3', '120' . $t['dec'])) {
                     $fail[] = $modul;
                     continue;
                 }
@@ -478,8 +503,8 @@ class TS_LCN_Seriennummer extends IPSModule
             $vid   = @$this->GetIDForIdent($ident);
             $sn    = '';
             $age   = '—';
-            if ($vid) {
-                $sn  = trim(implode(' ', str_split((string)$this->GetValue($ident), 3)));
+            if ($vid && (string)$this->GetValue($ident) !== '') {
+                $sn  = implode(' ', str_split((string)$this->GetValue($ident), 2)); // HEX in Byte-Gruppen
                 $age = $this->ageText(time() - IPS_GetVariable($vid)['VariableUpdated']);
             }
             $rows[] = ['m' => $modul, 'name' => IPS_GetName($instanceID), 'sn' => $sn, 'age' => $age];
